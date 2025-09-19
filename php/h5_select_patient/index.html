@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>选择患者档案 · 美中爱瑞</title>
+  <style>
+    :root{
+      --bg:#f6f7f9; --card:#fff; --text:#1f2329; --muted:#667085; --stroke:#e9edf3;
+      --primary:#2b5cff; --weak:#eef2ff; --radius:16px;
+      --safe-top: env(safe-area-inset-top); --safe-bottom: env(safe-area-inset-bottom);
+    }
+    *{box-sizing:border-box}
+    html,body{
+      margin:0;background:var(--bg);color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif
+    }
+
+    /* —— 顶部标题头：与 visits.html 一致 —— */
+    .header{
+      position:sticky;top:0;z-index:10;background:#fff;
+      border-bottom:1px solid var(--stroke);
+      padding:12px 12px calc(12px + var(--safe-top));
+    }
+    .title{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto}
+    .logo{
+      width:36px;height:36px;border-radius:10px;
+      background:linear-gradient(135deg,#b91c1c,#ef4444);
+      display:grid;place-items:center;color:#fff;font-weight:700;user-select:none;cursor:pointer
+    }
+    h1{font-size:18px;margin:0}
+    .sub{font-size:12px;color:var(--muted)}
+
+    .wrap{max-width:720px;margin:0 auto;padding:12px 10px calc(110px + var(--safe-bottom))}
+    .card{background:transparent;border:none;border-radius:var(--radius);padding:0;margin-top:12px}
+    .panel{background:var(--card);border:1px solid var(--stroke);border-radius:var(--radius);
+      box-shadow:0 2px 10px rgba(0,0,0,.04);padding:14px}
+
+    .list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+    .hint{font-size:12px;color:var(--muted);margin-top:6px}
+    .debug-only{display:none}
+    html.debug .debug-only{display:block}
+
+    /* —— 患者卡片（保持之前的移动端友好样式） —— */
+    .item.patient{
+      background:var(--card);
+      border:1px solid var(--stroke);
+      border-radius:16px;
+      box-shadow:0 2px 12px rgba(16,24,40,.06);
+      padding:14px 14px 12px;
+      margin:12px 2px;
+      cursor:pointer;
+      position:relative;
+    }
+    .item.patient:hover{ border-color:#dfe3ea; }
+    .item.patient.sel{ outline:2px solid var(--primary); background:var(--weak); }
+
+    .item.patient .p-head{
+      display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;
+    }
+    .item.patient .p-name{
+      font-size:18px; font-weight:800; letter-spacing:.2px; color:var(--text);
+    }
+    .item.patient .pid-chip{
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      font-size:14px; font-weight:700; letter-spacing:.3px;
+      padding:2px 8px; border-radius:10px;
+      border:1px dashed var(--stroke); background:#fff; color:#1f2937;
+    }
+    .debug-chip{
+      margin-left:6px; font-size:11px; color:#6b7280; border:1px solid var(--stroke);
+      padding:1px 6px; border-radius:999px; background:#f6f7fb;
+    }
+    .item.patient .p-meta{
+      color:var(--muted); font-size:13px;
+      display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;
+    }
+    .item.patient .rows{ display:grid; gap:6px; margin-top:8px; color:#667085; font-size:13px; }
+    .item.patient .line{ display:flex; gap:8px; align-items:baseline; }
+    .item.patient .lbl{
+      font-size:12px; padding:1px 6px; border:1px solid var(--stroke);
+      border-radius:999px; background:#f3f4f6; color:#111;
+    }
+    .item.patient .mask{
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      word-break:break-all;
+    }
+
+    .footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--stroke);
+      padding:12px 12px calc(12px + var(--safe-bottom))}
+    .footer-inner{max-width:720px;margin:0 auto;display:flex;gap:10px;align-items:center}
+    .btn{padding:12px 18px;border:none;border-radius:14px;background:var(--primary);color:#fff;font-weight:700;cursor:pointer}
+    .btn.secondary{background:#f3f4f6;color:#111;border:1px solid var(--stroke)}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+
+    @media (max-width:480px){
+      .wrap{padding:12px 10px calc(110px + var(--safe-bottom))}
+      .item.patient .p-name{ font-size:17px; }
+      .item.patient .pid-chip{ font-size:13px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部标题头（与 visits.html 同款） -->
+  <div class="header">
+    <div class="title">
+      <div class="logo" id="logo">爱</div>
+      <div>
+        <h1>选择患者档案</h1>
+        <div class="sub" id="subtitle">请确认您的信息</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- 调试面板：默认隐藏 -->
+    <div class="card debug-only" id="card_debug">
+      <div class="panel">
+        <h2 style="font-size:16px;margin:0 0 8px">调试：请求参数</h2>
+        <div class="desc" style="font-size:12px;color:#6b7280">
+          通常由微信/小程序在 URL 中传入 <code>openid</code>。也支持 <code>id_card</code>/<code>phone</code>。
+        </div>
+        <div id="ctx" style="margin-top:6px"></div>
+        <div class="hint">URL 示例：<code>?openid=xxx</code> 或 <code>?id_card=xxxxxxxxxxxxxx</code> 或 <code>?phone=1xxxxxxxxxx</code></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="panel">
+        <h2 style="font-size:16px;margin:0 0 8px" id="h2_candidates">确认您的信息</h2>
+        <div id="patients" class="list"></div>
+        <div id="patients_hint" class="hint"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footer-inner">
+      <button class="btn secondary" id="btn_reload">刷新</button>
+      <button class="btn" id="btn_next" disabled>下一步</button>
+    </div>
+  </div>
+
+  <script>
+    const API = './api';
+    const $ = s => document.querySelector(s);
+    const qs = new URLSearchParams(location.search);
+
+    // 调试模式
+    const debugParam = (qs.get('debug') || '').toLowerCase();
+    const DEBUG = ['1','true','on','yes'].includes(debugParam) || localStorage.getItem('h5_debug') === '1';
+    document.documentElement.classList.toggle('debug', DEBUG);
+
+    // 三击 logo 切换调试模式（保持原有逻辑）
+    (function enableLogoToggle(){
+      const el = $('#logo'); let clicks = 0, timer = null;
+      el.addEventListener('click', () => {
+        clicks++; clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (clicks >= 3) {
+            const newVal = DEBUG ? '0' : '1';
+            localStorage.setItem('h5_debug', newVal);
+            alert(newVal === '1' ? '已开启调试模式' : '已关闭调试模式');
+            location.href = location.pathname + location.search
+              .replace(/([?&])debug=[^&]*/,'').replace(/[?&]$/,'');
+          }
+          clicks = 0;
+        }, 500);
+      });
+    })();
+
+    if (DEBUG) {
+      $('#subtitle').textContent = '（调试）openid / 身份证 / 手机号 → VAA1 匹配';
+      $('#h2_candidates').textContent = '候选档案（VAA1）';
+    } else {
+      $('#subtitle').textContent = '请确认您的信息';
+      $('#h2_candidates').textContent = '确认您的信息';
+    }
+
+    const ctx = {
+      openid: qs.get('openid') || '',
+      id_card: qs.get('id_card') || '',
+      phone: qs.get('phone') || ''
+    };
+
+    function kv(k,v){return `<span style="display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--stroke);border-radius:999px;padding:2px 8px;margin-right:6px"><b>${k}</b>=${v?v:'-'}</span>`}
+    function maskId(id){ if(!id) return ''; const n=id.length; if(n<=8) return id; return id.slice(0,4)+'****'+id.slice(n-4); }
+    function maskPhone(p){ if(!p) return ''; const n=p.length; if(n<=7) return p; return p.slice(0,3)+'****'+p.slice(n-4); }
+    function sexCN(v){ const s=String(v??'').trim().toUpperCase(); if(s==='1'||s==='M'||s==='男') return '男'; if(s==='2'||s==='F'||s==='女') return '女'; return ''; }
+    function ageFromBirth(birth){
+      if(!birth) return ''; const d=new Date(birth); if(isNaN(+d)) return '';
+      const n=new Date(); let a=n.getFullYear()-d.getFullYear();
+      const m=n.getMonth()-d.getMonth(); if(m<0||(m===0&&n.getDate()<d.getDate())) a--;
+      return a>=0 ? (a+'岁') : '';
+    }
+    function escapeHTML(s){
+      return String(s ?? '')
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+        .replace(/'/g,'&#39;');
+    }
+
+    if (DEBUG) {
+      $('#ctx').innerHTML = kv('openid', ctx.openid) + kv('id_card', ctx.id_card) + kv('phone', ctx.phone);
+    }
+
+    $('#btn_reload').onclick = ()=>location.reload();
+
+    // 下一步：跳 visits.html?vaa01=...
+    $('#btn_next').onclick = ()=>{
+      const cur = document.querySelector('.item.patient.sel'); if(!cur) return;
+      let vaa01 = cur?.dataset?.vaa01 || sessionStorage.getItem('selected_vaa01') || '';
+      vaa01 = String(vaa01).trim();
+      if (!/^\d+$/.test(vaa01)) { alert('请选择一条有效的患者档案'); return; }
+      const params = new URLSearchParams(); params.set('vaa01', vaa01);
+      if (DEBUG) params.set('debug','1'); location.href = 'visits.html?' + params.toString();
+    };
+
+    // 渲染单个患者卡片（保持之前设计）
+    function renderPatientCard(p){
+      const div = document.createElement('div');
+      div.className = 'item patient';
+      div.dataset.vaa01 = String(p.vaa01 ?? '');
+
+      const name  = escapeHTML(p.name || '-');
+      const sex   = escapeHTML(sexCN(p.sex) || '-');
+      const age   = p.birth ? escapeHTML(ageFromBirth(p.birth)) : '';
+      const birth = p.birth ? escapeHTML(p.birth) : '';
+      const pid   = escapeHTML(p.vaa03 ?? '-');
+
+      div.innerHTML = `
+        <div class="p-head">
+          <span class="p-name">${name}</span>
+          <span class="pid-chip">ID ${pid}</span>
+          ${DEBUG ? `<span class="debug-chip">VAA01 ${escapeHTML(p.vaa01)}</span>` : ''}
+        </div>
+        <div class="p-meta">
+          <span>${sex}</span>
+          ${age ? `<span>${age}</span>` : ''}
+          ${birth ? `<span>${birth}</span>` : ''}
+        </div>
+        <div class="rows">
+          <div class="line">
+            <span class="lbl">证件号</span>
+            <span class="mask">${escapeHTML(maskId(p.id_card || ''))}</span>
+          </div>
+          <div class="line">
+            <span class="lbl">手机</span>
+            <span class="mask">${escapeHTML(maskPhone(p.mobile || ''))}</span>
+          </div>
+        </div>
+      `;
+
+      function selectThis(){
+        document.querySelectorAll('.item.patient').forEach(x=>x.classList.remove('sel'));
+        div.classList.add('sel');
+        const v = String(p.vaa01 ?? '');
+        sessionStorage.setItem('selected_vaa01', v);
+        sessionStorage.setItem('selected_patient_json', JSON.stringify(p));
+        $('#btn_next').disabled = (v === '');
+      }
+
+      div.addEventListener('click', selectThis);
+      div.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); selectThis(); } });
+      div.tabIndex = 0;
+
+      return {el: div, selectThis};
+    }
+
+    async function loadPatients(){
+      const box = $('#patients');
+      const hint = $('#patients_hint');
+      box.innerHTML = '<div style="padding:12px;border:1px dashed var(--stroke);border-radius:12px;background:#fff;color:#6b7280">正在查询候选档案…</div>';
+
+      let url = API + '/patients_list.php?';
+      if(ctx.openid){ url += 'openid=' + encodeURIComponent(ctx.openid); }
+      else if(ctx.id_card){ url += 'id_card=' + encodeURIComponent(ctx.id_card); }
+      else if(ctx.phone){ url += 'phone=' + encodeURIComponent(ctx.phone); }
+
+      try{
+        const res = await fetch(url);
+        const data = await res.json().catch(()=>({ok:false,error:'bad json'}));
+        if(!data.ok){
+          box.innerHTML = `<div style="padding:12px;border:1px dashed var(--stroke);border-radius:12px;background:#fff;color:#6b7280">查询失败：${escapeHTML(data.error||'unknown')}</div>`;
+          hint.textContent = '';
+          return;
+        }
+        if(!Array.isArray(data.items) || data.items.length===0){
+          box.innerHTML = `<div style="padding:12px;border:1px dashed var(--stroke);border-radius:12px;background:#fff;color:#6b7280">没有找到匹配的档案</div>`;
+          hint.textContent = '';
+          return;
+        }
+
+        box.innerHTML = '';
+        data.items.forEach((p, idx)=>{
+          const {el, selectThis} = renderPatientCard(p);
+          box.appendChild(el);
+          if(idx===0){ selectThis(); } // 默认选中第一条
+        });
+        hint.textContent = '请选择与您一致的一条信息';
+      }catch(e){
+        console.error(e);
+        box.innerHTML = `<div style="padding:12px;border:1px dashed var(--stroke);border-radius:12px;background:#fff;color:#6b7280">发生错误</div>`;
+        hint.textContent = '请检查网络或稍后重试';
+      }
+    }
+
+    if(ctx.openid || ctx.id_card || ctx.phone){
+      loadPatients().catch(e=>{console.error(e); $('#patients').innerHTML='<div style="padding:12px;border:1px dashed var(--stroke);border-radius:12px;background:#fff;color:#6b7280">发生错误</div>';});
+    }else{
+      $('#patients').innerHTML = '<div style="padding:12px;border:1px dashed var(--stroke);border-radius:12px;background:#fff;color:#6b7280">缺少必要参数</div>';
+    }
+  </script>
+</body>
+</html>

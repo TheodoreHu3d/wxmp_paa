@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>满意度入口 · 门诊就诊ID</title>
+  <style>
+    :root{
+      --bg:#f7f8fa; --card:#fff; --text:#1f2329; --muted:#6b7280; --line:#e5e7eb;
+      --primary:#2b5cff; --weak:#eef2ff; --radius:16px;
+      --safe-bottom: env(safe-area-inset-bottom);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,PingFang SC,Microsoft YaHei,sans-serif}
+
+    .wrap{max-width:840px;margin:0 auto;padding:16px 16px calc(120px + var(--safe-bottom))}
+    .header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:16px 12px;z-index:10}
+    .title{display:flex;align-items:center;gap:12px}
+    /* ✅ 与其他页面一致的 Logo 风格与配色（只显示“爱”） */
+    .logo{
+      width:36px;height:36px;border-radius:10px;
+      background:linear-gradient(135deg,#b91c1c,#ef4444);
+      display:grid;place-items:center;color:#fff;font-weight:700;user-select:none;cursor:pointer
+    }
+    h1{font-size:18px;margin:0}
+    .sub{font-size:12px;color:var(--muted)}
+
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:12px;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+    .card h2{font-size:16px;margin:0 0 8px}
+    .desc{font-size:13px;color:var(--muted);line-height:1.6}
+    .list{display:grid;gap:12px;margin-top:12px}
+
+    /* 仅两个引导按钮，保持统一风格 */
+    .cta{display:flex;align-items:center;justify-content:center;gap:8px;
+      padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;
+      box-shadow:0 1px 6px rgba(0,0,0,.03); font-weight:700}
+    .cta:hover{border-color:#dbe0ea}
+    .cta .hint{font-size:12px;color:var(--muted);font-weight:400}
+
+    .btn{padding:10px 16px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer}
+    .footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+      padding:12px 12px calc(12px + var(--safe-bottom))}
+    .footer-inner{max-width:840px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:flex-end}
+
+    .debug-only{display:none}
+    html.debug .debug-only{display:block}
+    .mask{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <div class="logo" id="logo">爱</div>
+      <div>
+        <h1>满意度入口 · 门诊就诊ID</h1>
+        <div class="sub" id="subtitle">正在查询前后 30 天内是否有住院记录…</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- 当需要选择时，仅展示两个按钮 -->
+    <div class="card" id="card_choice" style="display:none">
+      <h2>请选择要评价的就诊类型</h2>
+      <div class="list">
+        <div class="cta" id="cta_opd">
+          <span>门诊满意度调查</span>
+        </div>
+        <div class="cta" id="cta_ipd">
+          <span>住院满意度调查</span>
+          <span class="hint">(前后 30 天内)</span>
+        </div>
+      </div>
+      <div class="desc" style="margin-top:8px">点击进入相应的问卷页面。</div>
+    </div>
+
+    <!-- 调试信息，仅在 debug 模式可见 -->
+    <div class="card debug-only" id="card_debug" style="display:none">
+      <h2>调试信息</h2>
+      <pre id="dbg_raw" class="mask" style="border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff;margin-top:10px"></pre>
+    </div>
+  </div>
+
+  <div class="footer debug-only" id="ft_debug" style="display:none">
+    <div class="footer-inner">
+      <button class="btn" id="btn_reload">重新查询</button>
+    </div>
+  </div>
+
+  <script>
+    const API = './api';
+    const $ = s => document.querySelector(s);
+    const qs = new URLSearchParams(location.search);
+    const DEBUG = ['1','true','on','yes'].includes((qs.get('debug')||'').toLowerCase()) || localStorage.getItem('h5_debug') === '1';
+    document.documentElement.classList.toggle('debug', DEBUG);
+
+    // 三击 Logo 切换调试模式（与其他页面一致）
+    (function enableLogoToggle(){
+      const el = $('#logo'); let clicks = 0, timer = null;
+      el.addEventListener('click', () => {
+        clicks++; clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (clicks >= 3) {
+            const nv = DEBUG ? '0' : '1';
+            localStorage.setItem('h5_debug', nv);
+            alert(nv === '1' ? '已开启调试模式' : '已关闭调试模式');
+            location.href = location.pathname + location.search.replace(/([?&])debug=[^&]*/,'').replace(/[?&]$/,'');
+          }
+          clicks = 0;
+        }, 300);
+      });
+    })();
+
+    // 必填：门诊就诊ID(vac01)
+    const OPD_ID = (qs.get('opd_visit_id') || '').trim();
+    if (!OPD_ID) { alert('缺少参数：opd_visit_id'); history.back(); }
+
+    $('#btn_reload')?.addEventListener('click', ()=>location.reload());
+
+    function go(type, visit_id){
+      const url = `survey_router.html?type=${encodeURIComponent(type)}&visit_id=${encodeURIComponent(visit_id)}${DEBUG?'&debug=1':''}`;
+      location.href = url;
+    }
+
+    async function main(){
+      // 查询前后 30 天内最近住院（后端已实现窗口与“最近”逻辑）
+      const url = `${API}/survey_entry_by_opd.php?opd_visit_id=${encodeURIComponent(OPD_ID)}${DEBUG?'&debug=1':''}`;
+      const res = await fetch(url);
+      const data = await res.json().catch(()=>({ok:false,error:'bad json'}));
+      if(!data.ok){ alert('查询失败：' + (data.error||'unknown')); history.back(); return; }
+
+      const opd = data.opd;
+      const ipd = data.ipd_recent;
+
+      if (DEBUG) {
+        $('#card_debug').style.display = '';
+        $('#ft_debug').style.display = '';
+        $('#dbg_raw').textContent = JSON.stringify(data, null, 2);
+      }
+
+      // 没有住院 → 直接跳门诊问卷
+      if (!ipd) {
+        go('opd', opd.vac01);
+        return;
+      }
+
+      // 有住院 → 仅显示两个引导按钮（不展示任何就诊信息）
+      $('#subtitle').textContent = '检测到前后 30 天内存在住院记录，请选择要评价的就诊类型。';
+      $('#card_choice').style.display = '';
+
+      // 绑定按钮行为
+      $('#cta_opd').onclick = ()=> go('opd', opd.vac01);
+      $('#cta_ipd').onclick = ()=> go('ipd', ipd.vae01);
+    }
+
+    main().catch(e=>{ console.error(e); alert('加载失败'); history.back(); });
+  </script>
+</body>
+</html>

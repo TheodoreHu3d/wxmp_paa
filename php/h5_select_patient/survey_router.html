@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>满意度问卷 · 跳转</title>
+  <style>
+    :root{ --bg:#f7f8fa; --card:#fff; --text:#1f2329; --muted:#6b7280; --line:#e5e7eb; --primary:#2b5cff; --weak:#eef2ff; --radius:16px; }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,PingFang SC,Microsoft YaHei,sans-serif}
+    .wrap{max-width:840px;margin:0 auto;padding:16px 16px 120px}
+    .header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:16px 12px;z-index:10}
+    .title{display:flex;align-items:center;gap:12px}
+    .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#b91c1c,#ef4444);display:grid;place-items:center;color:#fff;font-weight:700;user-select:none;cursor:pointer}
+    h1{font-size:18px;margin:0}
+    .sub{font-size:12px;color:#6b7280}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:12px;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+    .card h2{font-size:16px;margin:0 0 8px}
+    .desc{font-size:13px;color:var(--muted);line-height:1.6}
+    .kv{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin-right:6px;font-size:12px;color:#6b7280;background:#fff}
+    .btn{padding:10px 16px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer}
+    .btn.secondary{background:#f3f4f6;color:#111;border:1px solid var(--line)}
+    .mask{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word;}
+    .debug-only{display:none}
+    html.debug .debug-only{display:block}
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <div class="logo" id="logo">爱</div>
+      <div>
+        <h1>满意度问卷 · 跳转</h1>
+        <div class="sub" id="subtitle">正在为您准备问卷…</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="card debug-only" id="card_debug" style="display:none">
+      <h2>调试：即将跳转的问卷</h2>
+      <div id="summary" class="desc"></div>
+      <div style="margin-top:10px">
+        <button class="btn" id="btn_go">立即跳转</button>
+        <button class="btn secondary" id="btn_copy">复制链接</button>
+        <button class="btn secondary" id="btn_back">返回上一页</button>
+      </div>
+      <h3 style="font-size:14px;margin:16px 0 6px">URL</h3>
+      <div id="url" class="mask" style="border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff"></div>
+      <h3 style="font-size:14px;margin:16px 0 6px">参数解析</h3>
+      <pre id="params" class="mask" style="border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff"></pre>
+      <h3 style="font-size:14px;margin:16px 0 6px">原始数据</h3>
+      <pre id="raw" class="mask" style="border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff"></pre>
+    </div>
+  </div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const qs = new URLSearchParams(location.search);
+    const DEBUG = (['1','true','on','yes'].includes((qs.get('debug')||'').toLowerCase())
+                  || localStorage.getItem('h5_debug') === '1');
+
+    document.documentElement.classList.toggle('debug', DEBUG);
+    (function enableLogoToggle(){
+      const el = $('#logo'); let clicks=0, timer=null;
+      el.addEventListener('click', ()=>{ clicks++; clearTimeout(timer);
+        timer=setTimeout(()=>{
+          if(clicks>=3){
+            const nv=DEBUG?'0':'1'; localStorage.setItem('h5_debug', nv);
+            alert(nv==='1'?'已开启调试模式':'已关闭调试模式');
+            location.href=location.pathname+location.search.replace(/([?&])debug=[^&]*/,'').replace(/[?&]$/,'');
+          }
+          clicks=0;
+        },300);
+      });
+    })();
+
+    // --- 统一读取：type(opd|ipd) + visit_id(就诊ID) ---
+    const type = (qs.get('type') || sessionStorage.getItem('selected_visit_type') || '').toLowerCase();
+    const visit_id_from_qs = qs.get('visit_id') || '';
+    const visit_id = visit_id_from_qs
+      || sessionStorage.getItem('selected_visit_id')
+      || (function(){
+           try{ const v = JSON.parse(sessionStorage.getItem('selected_visit_record')||'null'); return v?.vac01 || v?.vae01 || ''; }catch(e){ return ''; }
+         })()
+      || '';
+
+    let patient = (()=>{ try { return JSON.parse(sessionStorage.getItem('selected_patient_json')||'null'); } catch(e){ return null; }})();
+    let visit   = (()=>{ try { return JSON.parse(sessionStorage.getItem('selected_visit_record')||'null'); } catch(e){ return null; }})();
+
+    if (!type || !visit_id) { alert('缺少必要参数：就诊类型(type)或就诊ID(visit_id)'); history.back(); }
+
+    // --- 小工具 ---
+    function dateOnly(s){
+      if(!s) return '';
+      const ts = Date.parse(s); if(!isNaN(ts)) { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+      const m = String(s).match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if(m){ return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`; }
+      return '';
+    }
+    function pick(obj, keys){ for (const k of (keys||[])){ if (obj && obj[k]!=null && String(obj[k]).trim()!=='') return String(obj[k]).trim(); } return ''; }
+    function toQS(obj){ return Object.entries(obj).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v==null?'':String(v))).join('&'); }
+
+    // ⭐ 若本地信息不足，则调用后端补全最小信息（含住院 discharge_date）
+    async function ensureBrief(){
+      const needName   = !(visit?.name || patient?.name);
+      const needMobile = !(patient?.mobile);
+      const needDept   = !(visit?.dept_name);
+      const needDate   = !(pick(visit, ['reg_time','admit_date','discharge_date']));
+      const needDis    = (type==='ipd' && !visit?.discharge_date);
+      if (!needName && !needMobile && !needDept && !needDate && !needDis) return;
+
+      const url = `./api/visit_brief.php?type=${encodeURIComponent(type)}&visit_id=${encodeURIComponent(visit_id)}${DEBUG?'&debug=1':''}`;
+      const res = await fetch(url);
+      const data = await res.json().catch(()=>({ok:false}));
+      if (!data.ok) return;
+
+      const v = data.visit || {};
+      visit = Object.assign({}, visit || {}, {
+        dept_name: v.dept_name || visit?.dept_name || '',
+        ward_name: v.ward_name || visit?.ward_name || '',
+        reg_time:  type==='opd' ? (v.visit_date || '') : (visit?.reg_time || ''),
+        admit_date:type==='ipd' ? (v.visit_date || '') : (visit?.admit_date || ''),
+        discharge_date: type==='ipd' ? (v.discharge_date || '') : (visit?.discharge_date || '')
+      });
+      patient = Object.assign({}, patient || {}, {
+        name:   v.name   || patient?.name   || '',
+        mobile: v.mobile || patient?.mobile || ''
+      });
+
+      try{
+        sessionStorage.setItem('selected_visit_record', JSON.stringify(visit));
+        sessionStorage.setItem('selected_patient_json', JSON.stringify(patient));
+        sessionStorage.setItem('selected_visit_type', type);
+        sessionStorage.setItem('selected_visit_id', visit_id);
+      }catch(e){}
+    }
+
+    async function loadConfig(){
+      const cfgUrl = type === 'ipd' ? './config/survey_ipd.json' : './config/survey_opd.json';
+      const res = await fetch(cfgUrl);
+      if (!res.ok) throw new Error('加载配置失败：'+res.status);
+      return res.json();
+    }
+
+    function buildCtx(cfg){
+      const src = cfg.param_sources || {};
+      const ctx = { visit, patient };
+
+      // 参数映射
+      for (const key of Object.keys(src)) {
+        let val = pick(visit, src[key]) || pick(patient, src[key]) || '';
+        if (/\bdate\b/i.test(key) || /_date$/i.test(key)) val = dateOnly(val);
+        ctx[key] = val;
+      }
+
+      // 统一就诊ID + 兼容旧键
+      ctx.visit_id  = visit?.vac01 || visit?.vae01 || visit_id || '';
+      ctx.visit_no  = ctx.visit_id; // 兼容历史模板
+      ctx.in_no     = ctx.visit_id; // 兼容历史模板
+
+      // 常用字段兜底
+      ctx.name           = ctx.name || visit?.name || patient?.name || '';
+      ctx.mobile         = ctx.mobile || patient?.mobile || '';
+      ctx.dept_name      = ctx.dept_name || visit?.dept_name || '';
+      ctx.ward_name      = ctx.ward_name || visit?.ward_name || '';
+      ctx.visit_date     = ctx.visit_date || dateOnly(pick(visit, ['reg_time','admit_date','discharge_date']));
+      ctx.discharge_date = ctx.discharge_date || dateOnly(visit?.discharge_date || '');
+      ctx.type           = type;
+
+      return ctx;
+    }
+
+    function fillParams(templateParams, ctx){
+      const out = {};
+      for (const [k,v] of Object.entries(templateParams||{})){
+        const s = String(v);
+        out[k] = s.replace(/\{\{\s*([.\w]+)\s*\}\}/g, (_m, key)=> (ctx[key] ?? ''));
+      }
+      return out;
+    }
+
+    async function main(){
+      try{
+        await ensureBrief();                 // ⭐ 自动补全
+        const cfg = await loadConfig();
+        const ctx = buildCtx(cfg);
+        if (!ctx.visit_id) throw new Error('缺少就诊ID(visit_id)');
+
+        const rule = cfg.default || {};
+        const base = rule.base_url || '';
+        if (!base) throw new Error('配置缺少 base_url');
+
+        const params = fillParams(rule.params || {}, ctx);
+        const url = base + (base.includes('?') ? '&' : '?') + toQS(params);
+
+        if (DEBUG) {
+          $('#subtitle').textContent = `（调试）${type==='ipd'?'住院':'门诊'}配置已构建，请确认后跳转`;
+          $('#card_debug').style.display = '';
+          $('#summary').innerHTML = `
+            <span class="kv"><b>类型</b>：${type}</span>
+            <span class="kv"><b>科室</b>：${ctx.dept_name||'-'}</span>
+            <span class="kv"><b>病区</b>：${ctx.ward_name||'-'}</span>
+            <span class="kv"><b>姓名</b>：${ctx.name||'-'}</span>
+            <span class="kv"><b>电话</b>：${ctx.mobile||'-'}</span>
+            <span class="kv"><b>就诊ID</b>：${ctx.visit_id||'-'}</span>
+            <span class="kv"><b>就诊日期</b>：${ctx.visit_date||'-'}</span>
+            <span class="kv"><b>出院日期</b>：${ctx.discharge_date||'-'}</span>
+          `;
+          $('#url').textContent = url;
+          $('#params').textContent = JSON.stringify({base_url: base, params, ctx, cfg_type: type}, null, 2);
+          $('#raw').textContent = JSON.stringify({visit, patient, type, visit_id_from_qs}, null, 2);
+
+          $('#btn_go').onclick = ()=>location.href = url;
+          $('#btn_copy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(url); alert('已复制到剪贴板'); }catch(e){ alert('复制失败'); } };
+          $('#btn_back').onclick = ()=>history.back();
+        } else {
+          location.replace(url);
+        }
+      }catch(e){
+        console.error(e);
+        alert('构建问卷链接失败：'+e.message);
+        history.back();
+      }
+    }
+
+    main();
+  </script>
+</body>
+</html>

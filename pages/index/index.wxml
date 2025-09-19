@@ -1,0 +1,3 @@
+<!--index.wxml-->
+<navigation-bar title="满意度调查" back="{{false}}" color="black" background="#FFF"></navigation-bar>
+<web-view src="https://your-php-h5-url.com" style="width: 100%; height: calc(100vh - 44px);"></web-view>

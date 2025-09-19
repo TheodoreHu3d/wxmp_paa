@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>选择就诊记录 · 美中爱瑞</title>
+  <style>
+    :root{
+      --bg:#f6f7f9; --card:#fff; --text:#1f2329; --muted:#667085; --line:#e9edf3;
+      --primary:#2b5cff; --weak:#eef2ff; --radius:16px;
+      --safe-top: env(safe-area-inset-top); --safe-bottom: env(safe-area-inset-bottom);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,PingFang SC,Microsoft YaHei,sans-serif}
+
+    .wrap{max-width:900px;margin:0 auto;padding:16px 12px calc(140px + var(--safe-bottom))}
+    .header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);
+      padding:12px 12px calc(12px + var(--safe-top));z-index:10}
+    .title{display:flex;align-items:center;gap:12px}
+    .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#b91c1c,#ef4444);
+      display:grid;place-items:center;color:#fff;font-weight:700;user-select:none;cursor:pointer}
+    h1{font-size:18px;margin:0}
+    .sub{font-size:12px;color:var(--muted)}
+
+    .card{background:transparent;border:none;border-radius:var(--radius);padding:0;margin-top:12px}
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+      box-shadow:0 2px 10px rgba(0,0,0,.04);padding:14px}
+
+    .desc{font-size:13px;color:var(--muted);line-height:1.6}
+    .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+    /* tabs */
+    .tabs{display:flex;gap:8px;margin-top:4px}
+    .tab{padding:8px 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:#fff}
+    .tab.active{border-color:var(--primary);background:var(--weak);color:#1e3a8a;font-weight:600}
+
+    /* list */
+    .list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+
+    /* visit card */
+    .item{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;
+      box-shadow:0 1px 6px rgba(0,0,0,.03)}
+    .item:hover{border-color:#dfe3ea;background:#fff}
+    .item.sel{outline:2px solid var(--primary);background:var(--weak)}
+
+    /* 顶部：科室（独占一行，长名称可换行） + 右侧调试ID */
+    .v-head{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+    .dept{font-size:16px;font-weight:700;letter-spacing:.2px;color:#111;line-height:1.5;flex:1;min-width:0;word-break:break-word}
+
+    /* 日期独立一行，仅到日与上/下午 */
+    .date-row{margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .date-chip{
+      font-size:13px;border:1px dashed var(--line);border-radius:10px;padding:2px 8px;background:#fff;
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:inline-block
+    }
+
+    /* 次要信息行（医生等） */
+    .v-meta{display:flex;gap:12px;flex-wrap:wrap;color:#374151;font-size:13px;margin-top:8px}
+    .lbl{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 6px;background:#f3f4f6;color:#111}
+    .val{font-size:13px}
+
+    /* patient summary */
+    .p-summary .p-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+    .p-summary .name{font-size:18px;font-weight:800;letter-spacing:.2px}
+    .p-summary .pid-chip{
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      font-size:14px;font-weight:700;letter-spacing:.3px;padding:2px 8px;border-radius:10px;
+      border:1px dashed var(--line);background:#fff;color:#1f2937
+    }
+    .p-summary .meta{color:var(--muted);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+    .p-summary .rows{display:grid;gap:6px;color:var(--muted);font-size:13px;margin-top:6px}
+    .mask{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+
+    .debug-chip{margin-left:6px;font-size:11px;color:#6b7280;border:1px solid var(--line);
+      padding:1px 6px;border-radius:999px;background:#f6f7fb}
+
+    .footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+      padding:12px 12px calc(12px + var(--safe-bottom))}
+    .footer-inner{max-width:900px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+    .btn{padding:10px 16px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer}
+    .btn.secondary{background:#f3f4f6;color:#111;border:1px solid var(--line)}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+
+    .debug-only{display:none}
+    html.debug .debug-only{display:block}
+
+    @media (max-width:480px){
+      .wrap{padding:12px 10px calc(120px + var(--safe-bottom))}
+      .p-summary .name{font-size:17px}
+      .p-summary .pid-chip{font-size:13px}
+      .dept{font-size:15px}
+      .date-chip{font-size:12px}
+    }
+
+    /* 评价徽标（可复用 .lbl，但给一点配色） */
+    .chip-done{background:#e8f7f0 !important; color:#047857 !important; border-color:#b6e7d0 !important;}
+    .chip-todo{background:#fff7ed !important; color:#b45309 !important; border-color:#fed7aa !important;}
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <div class="logo" id="logo">爱</div>
+      <div>
+        <h1>选择就诊记录</h1>
+        <div class="sub" id="subtitle">请选择与您一致的一条记录</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- 患者信息 -->
+    <div class="card">
+      <div class="panel p-summary">
+        <h2 style="font-size:16px;margin:0 0 8px">患者信息</h2>
+        <div id="patient_summary"></div>
+        <div class="hint debug-only" id="patient_debug"></div>
+      </div>
+    </div>
+
+    <!-- 就诊记录 -->
+    <div class="card">
+      <div class="panel">
+        <h2 style="font-size:16px;margin:0 0 8px">就诊记录</h2>
+        <div class="tabs">
+          <div class="tab active" data-tab="opd">门诊</div>
+          <div class="tab" data-tab="ipd">住院</div>
+        </div>
+
+        <div id="opd_list" class="list"></div>
+        <div id="ipd_list" class="list" style="display:none"></div>
+        <div class="hint">点击一条记录继续。</div>
+        <div class="hint debug-only">（调试）点击项会把原始记录写入 sessionStorage.selected_visit_record / selected_visit_type。</div>
+      </div>
+    </div>
+
+    <!-- SQL 调试面板（原逻辑不变） -->
+    <div class="card debug-only" id="card_sql" style="display:none">
+      <div class="panel">
+        <h2 style="font-size:16px;margin:0 0 8px">调试：查询 SQL</h2>
+        <div id="sql_summary" class="hint"></div>
+        <pre id="sql_pre" class="mask" style="margin:8px 0 0"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footer-inner">
+      <button class="btn secondary" id="btn_back">返回上一步</button>
+      <div>
+        <button class="btn secondary" id="btn_reload">刷新</button>
+        <button class="btn" id="btn_next" disabled>下一步</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = './api';
+    const $ = s => document.querySelector(s);
+    const qs = new URLSearchParams(location.search);
+
+    const debugParam = (qs.get('debug') || '').toLowerCase();
+    const DEBUG = ['1','true','on','yes'].includes(debugParam) || localStorage.getItem('h5_debug') === '1';
+    document.documentElement.classList.toggle('debug', DEBUG);
+
+    (function enableLogoToggle(){
+      const el = $('#logo'); let clicks = 0, timer = null;
+      el.addEventListener('click', () => {
+        clicks++; clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (clicks >= 3) {
+            const newVal = DEBUG ? '0' : '1';
+            localStorage.setItem('h5_debug', newVal);
+            alert(newVal === '1' ? '已开启调试模式' : '已关闭调试模式');
+            location.href = location.pathname + location.search.replace(/([?&])debug=[^&]*/,'').replace(/[?&]$/,'');
+          }
+          clicks = 0;
+        }, 300);
+      });
+    })();
+
+    function maskId(id){ if(!id) return ''; const n=id.length; if(n<=8) return id; return id.slice(0,4)+'****'+id.slice(n-4); }
+    function maskPhone(p){ if(!p) return ''; const n=p.length; if(n<=7) return p; return p.slice(0,3)+'****'+p.slice(n-4); }
+    function sexCN(v){ const s=String(v??'').trim(); if(s==='1') return '男'; if(s==='2') return '女'; return ''; }
+    function ageFromBirth(b){ if(!b) return ''; const d=new Date(b); if(isNaN(+d)) return ''; const n=new Date();
+      let a=n.getFullYear()-d.getFullYear(); const m=n.getMonth()-d.getMonth();
+      if(m<0||(m===0&&n.getDate()<d.getDate())) a--; return a>=0?(a+'岁'):''; }
+    function escapeHTML(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+    /* 时间格式化：`YYYY-MM-DD 上午/下午`（若无时间则仅日期） */
+    function extractYMD(str){
+      if(!str) return '-';
+      const m = String(str).match(/(\d{4}-\d{2}-\d{2})/);
+      if(m) return m[1];
+      const d = new Date(str);
+      if(!isNaN(+d)){
+        const y=d.getFullYear(), M=String(d.getMonth()+1).padStart(2,'0'), D=String(d.getDate()).padStart(2,'0');
+        return `${y}-${M}-${D}`;
+      }
+      return '-';
+    }
+    function halfOfDay(str){
+      if(!str) return '';
+      const m = String(str).match(/(?:T|\s)(\d{2}):/);
+      if(m){ const h = parseInt(m[1],10); if(!isNaN(h)) return h < 12 ? '上午' : '下午'; }
+      return '';
+    }
+    function formatDateHalf(str){
+      const d = extractYMD(str);
+      const h = halfOfDay(str);
+      return d + (h ? (' ' + h) : '');
+    }
+
+    // 优先 URL，再回退 sessionStorage
+    const patientJson = sessionStorage.getItem('selected_patient_json');
+    const patient = patientJson ? JSON.parse(patientJson) : null;
+    const VAA01 = (qs.get('vaa01') || sessionStorage.getItem('selected_vaa01') || '').trim();
+    if (!VAA01) { alert('缺少患者标识（VAA01）。请返回上一页重新选择。'); history.back(); }
+
+    $('#btn_back').onclick = ()=>history.back();
+    $('#btn_reload').onclick = ()=>location.reload();
+
+    $('#btn_next').onclick = ()=>{
+      const visit_id = sessionStorage.getItem('selected_visit_id') || '';
+      const type     = sessionStorage.getItem('selected_visit_type') || '';
+      if(!visit_id || !type){ alert('请先选择一条记录'); return; }
+      const url = `survey_router.html?type=${encodeURIComponent(type)}&visit_id=${encodeURIComponent(visit_id)}${DEBUG?'&debug=1':''}`;
+      location.href = url;
+    };
+
+
+    // tabs 切换（只用激活态作为标识）
+    document.querySelectorAll('.tab').forEach(t=>{
+      t.addEventListener('click', ()=>{
+        document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+        t.classList.add('active');
+        const tab = t.dataset.tab;
+        $('#opd_list').style.display = tab==='opd' ? '' : 'none';
+        $('#ipd_list').style.display = tab==='ipd' ? '' : 'none';
+      });
+    });
+
+    function renderPatient() {
+      const box = $('#patient_summary');
+      if (!patient) { box.innerHTML = '<span class="hint">（未能获取到患者概要）</span>'; return; }
+      const name  = escapeHTML(patient.name || '-');
+      const sex   = escapeHTML(sexCN(patient.sex) || '-');
+      const age   = patient.birth ? escapeHTML(ageFromBirth(patient.birth)) : '';
+      const birth = patient.birth ? escapeHTML(patient.birth) : '';
+      const pid   = escapeHTML(patient.vaa03 ?? '-');
+
+      box.innerHTML = `
+        <div class="p-head">
+          <span class="name">${name}</span>
+          <span class="pid-chip">ID ${pid}</span>
+          ${DEBUG ? `<span class="debug-chip">VAA01 ${escapeHTML(patient.vaa01 || VAA01)}</span>` : ''}
+        </div>
+        <div class="meta">
+          <span>${sex}</span>
+          ${age?`<span>${age}</span>`:''}
+          ${birth?`<span>${birth}</span>`:''}
+        </div>
+        <div class="rows">
+          <div><span class="lbl">证件号</span> <span class="mask">${escapeHTML(maskId(patient.id_card||''))}</span></div>
+          <div><span class="lbl">手机</span> <span class="mask">${escapeHTML(maskPhone(patient.mobile||''))}</span></div>
+        </div>
+      `;
+      if (DEBUG) $('#patient_debug').textContent = '（调试）VAA01=' + (patient.vaa01 || VAA01);
+    }
+
+    async function loadVisits(){
+      $('#opd_list').innerHTML = '<div class="item" style="cursor:default">加载门诊记录…</div>';
+      $('#ipd_list').innerHTML = '<div class="item" style="cursor:default">加载住院记录…</div>';
+
+      const url = `${API}/visits_list.php?vaa01=${encodeURIComponent(VAA01)}${DEBUG ? '&debug=1' : ''}`;
+      const res = await fetch(url);
+      const data = await res.json().catch(()=>({ok:false,error:'bad json'}));
+
+      if (!data.ok) {
+        $('#opd_list').innerHTML = `<div class="item" style="cursor:default">门诊加载失败：${escapeHTML(data.error||'unknown')}</div>`;
+        $('#ipd_list').innerHTML = `<div class="item" style="cursor:default">住院加载失败：${escapeHTML(data.error||'unknown')}</div>`;
+        return;
+      }
+
+      // ===== 门诊（排序：未评价优先 → 结账时间降序）
+      const opd = Array.isArray(data.opd) ? data.opd : [];
+      opd.sort((a,b)=>{
+        const ad = a.survey_done?1:0, bd = b.survey_done?1:0;
+        if (ad!==bd) return ad-bd; // 0(未)在前
+        const at = new Date(a.reg_time||0).getTime();
+        const bt = new Date(b.reg_time||0).getTime();
+        return bt - at;
+      });
+
+      const opdBox = $('#opd_list'); opdBox.innerHTML = '';
+      if (opd.length === 0) opdBox.innerHTML = '<div class="item" style="cursor:default">无门诊记录</div>';
+      opd.forEach(v=>{
+        const div = document.createElement('div');
+        div.className = 'item'; div.dataset.type = '门诊';
+
+        const dept = escapeHTML(v.dept_name || v.dept_id || '-');
+        const dateStr = formatDateHalf(v.reg_time || v.txn_time || '');
+        const doc = escapeHTML(v.doctor_name || '-');
+        const idHtml = DEBUG ? `<span class="debug-chip">VAC01 ${escapeHTML(v.vac01||'')}</span>` : '';
+
+        const is_done = !!v.survey_done;
+        const submit_at = v.survey_submit_at ? `（提交：${escapeHTML(v.survey_submit_at)}）` : '';
+        const survey_chip = is_done
+          ? `<span class="lbl chip-done">已评价</span>`
+          : `<span class="lbl chip-todo">未评价</span>`;
+
+        div.innerHTML = `
+          <div class="v-head">
+            <div class="dept" title="${dept}">${dept}</div>
+            ${idHtml}
+          </div>
+          <div class="date-row">
+            <span class="date-chip">${escapeHTML(dateStr)}</span>
+            <span>${survey_chip}</span>
+            ${DEBUG && submit_at ? `<span class="hint" style="margin-left:6px">${submit_at}</span>` : ''}
+          </div>
+          <div class="v-meta">
+            <span class="lbl">医生</span><span class="val">${doc}</span>
+          </div>
+          <div class="v-meta debug-only" style="margin-top:6px">
+            <span class="lbl">状态</span><span class="val">${escapeHTML(String(v.status ?? '-'))}</span>
+            <span class="lbl">科室ID</span><span class="val">${escapeHTML(String(v.dept_id ?? '-'))}</span>
+          </div>
+        `;
+
+        div.addEventListener('click', ()=>{
+          document.querySelectorAll('.item').forEach(x=>x.classList.remove('sel'));
+          div.classList.add('sel'); $('#btn_next').disabled = false;
+
+          sessionStorage.setItem('selected_visit_type', 'opd');          // 统一：类型
+          sessionStorage.setItem('selected_visit_id',   String(v.vac01||'')); // 统一：就诊ID
+          sessionStorage.setItem('selected_visit_record', JSON.stringify(v));
+        });
+
+        opdBox.appendChild(div);
+      });
+
+      // ===== 住院（排序：未评价优先 → 入院时间降序）
+      const ipd = Array.isArray(data.ipd) ? data.ipd : [];
+      ipd.sort((a,b)=>{
+        const ad = a.survey_done?1:0, bd = b.survey_done?1:0;
+        if (ad!==bd) return ad-bd;
+        const at = new Date(a.admit_date||0).getTime();
+        const bt = new Date(b.admit_date||0).getTime();
+        return bt - at;
+      });
+
+      const ipdBox = $('#ipd_list'); ipdBox.innerHTML = '';
+      if (ipd.length === 0) ipdBox.innerHTML = '<div class="item" style="cursor:default">无住院记录</div>';
+      ipd.forEach(v=>{
+        const div = document.createElement('div');
+        div.className = 'item'; div.dataset.type = '住院';
+
+        const dept = escapeHTML(v.dept_name || v.dept_id || '-');
+        const inDate  = extractYMD(v.admit_date || '');
+        const outDate = extractYMD(v.discharge_date || '');
+        const dateStr = (outDate && outDate !== '-') ? `${inDate} ~ ${outDate}` : inDate;
+        const doc = escapeHTML(v.in_doctor || '-');
+        const idHtml = DEBUG ? `<span class="debug-chip">VAE01 ${escapeHTML(v.vae01||'')}</span>` : '';
+
+        const is_done = !!v.survey_done;
+        const submit_at = v.survey_submit_at ? `（提交：${escapeHTML(v.survey_submit_at)}）` : '';
+        const survey_chip = is_done
+          ? `<span class="lbl chip-done">已评价</span>`
+          : `<span class="lbl chip-todo">未评价</span>`;
+
+        div.innerHTML = `
+          <div class="v-head">
+            <div class="dept" title="${dept}">${dept}</div>
+            ${idHtml}
+          </div>
+          <div class="date-row">
+            <span class="date-chip">${escapeHTML(dateStr)}</span>
+            <span>${survey_chip}</span>
+            ${DEBUG && submit_at ? `<span class="hint" style="margin-left:6px">${submit_at}</span>` : ''}
+          </div>
+          <div class="v-meta">
+            <span class="lbl">医师</span><span class="val">${doc}</span>
+          </div>
+          <div class="v-meta debug-only" style="margin-top:6px">
+            <span class="lbl">在院天数</span><span class="val">${escapeHTML(String(v.los_days ?? '-'))}</span>
+            <span class="lbl">状态</span><span class="val">${escapeHTML(String(v.status ?? '-'))}</span>
+          </div>
+        `;
+
+        div.addEventListener('click', ()=>{
+          document.querySelectorAll('.item').forEach(x=>x.classList.remove('sel'));
+          div.classList.add('sel'); $('#btn_next').disabled = false;
+
+          sessionStorage.setItem('selected_visit_type', 'ipd');          // 统一：类型
+          sessionStorage.setItem('selected_visit_id',   String(v.vae01||'')); // 统一：就诊ID
+          sessionStorage.setItem('selected_visit_record', JSON.stringify(v));
+        });
+
+        ipdBox.appendChild(div);
+      });
+
+      // ===== SQL 调试（逻辑保留）
+      if (DEBUG && data.debug) {
+        const dbg = data.debug;
+        function normalize(d, arr){
+          const tried = Array.isArray(d?.tried) ? d.tried : (d?.sql ? [{sql:d.sql, params:d.params||[]}] : []);
+          const used = d?.used ?? d?.sql ?? null;
+          const params = d?.params ?? null;
+          const rowcount = (typeof d?.rowcount === 'number') ? d.rowcount : (Array.isArray(arr) ? arr.length : 0);
+          return { tried, used, params, rowcount };
+        }
+        const nOpd = normalize(dbg.opd || {}, data.opd);
+        const nIpd = normalize(dbg.ipd || {}, data.ipd);
+
+        const lines = [];
+        lines.push('--- 门诊(VAC1) ---');
+        lines.push('尝试顺序：' + nOpd.tried.length + ' 次');
+        nOpd.tried.forEach((t, i) => { lines.push(`#${i+1} SQL:\n${t.sql}`); lines.push(`参数: ${JSON.stringify(t.params || [])}`); lines.push(''); });
+        lines.push('命中 SQL:'); lines.push(nOpd.used || '(未命中)');
+        lines.push('命中参数: ' + JSON.stringify(nOpd.params || []));
+        lines.push('记录数: ' + nOpd.rowcount); lines.push('');
+        lines.push('--- 住院(VAE1) ---');
+        lines.push('尝试顺序：' + nIpd.tried.length + ' 次');
+        nIpd.tried.forEach((t, i) => { lines.push(`#${i+1} SQL:\n${t.sql}`); lines.push(`参数: ${JSON.stringify(t.params || [])}`); lines.push(''); });
+        lines.push('命中 SQL:'); lines.push(nIpd.used || '(未命中)');
+        lines.push('命中参数: ' + JSON.stringify(nIpd.params || []));
+        lines.push('记录数: ' + nIpd.rowcount);
+
+        $('#sql_summary').textContent = `VAA01=${dbg.vaa01 || VAA01}`;
+        $('#sql_pre').textContent = lines.join('\n');
+        $('#card_sql').style.display = '';
+        console.log('[DEBUG SQL]', {opd:nOpd, ipd:nIpd, raw:dbg});
+      } else {
+        $('#card_sql').style.display = 'none';
+      }
+    }
+
+    // 启动
+    renderPatient();
+    loadVisits().catch(e=>{ console.error(e); alert('加载失败'); });
+  </script>
+</body>
+</html>

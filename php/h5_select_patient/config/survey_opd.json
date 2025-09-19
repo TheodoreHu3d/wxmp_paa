@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "type": "opd",
+  "default": {
+    "base_url": "https://arion-cancer-center.feishu.cn/share/base/form/shrcnwdSk75uxpG12fBFb6kbDcg",
+    "params": {
+      "prefill_就诊日期": "{{visit_date}}",
+      "prefill_就诊科室": "{{dept_name}}",
+      "prefill_患者姓名": "{{name}}",
+      "prefill_联系电话": "{{mobile}}",
+      "prefill_就诊号": "{{visit_id}}",
+      "hide_就诊号": "1"
+      }
+  },
+  "rules": [],
+  "param_sources": {
+    "visit_no": ["vac02", "optno", "vac01"],
+    "name": ["name", "patient_name"],
+    "mobile": ["mobile", "phone", "patient_mobile"],
+    "dept_name": ["dept_name", "dept_id"],
+    "visit_date": ["reg_time", "reg_date", "admit_date"]
+  }
+}
