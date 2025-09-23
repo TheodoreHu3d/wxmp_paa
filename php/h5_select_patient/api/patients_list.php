@@ -70,6 +70,9 @@ try {
   // 1) 常见写法：全小写不带引号
   if (count($params_cards) > 0) {
     $in = implode(',', array_fill(0, count($params_cards), '?'));
+    // 在所有SQL查询中添加vaa01a = 0条件来过滤副档案
+    
+    // 第一种写法（全小写不带引号）的修改示例
     $sql = "SELECT vaa01 AS vaa01,
                    vaa03 AS vaa03,
                    vaa05 AS name,
@@ -78,7 +81,29 @@ try {
                    vaa15 AS id_card,
                    COALESCE(vaa35,vaa34) AS mobile
               FROM {$tbl_lower_unquoted}
-             WHERE vaa15 IN ($in)";
+             WHERE vaa15 IN ($in) AND vaa01a = 0"; // 添加过滤条件
+    
+    // 第二种写法（引号+大写）的修改示例
+    $sql = "SELECT \"VAA01\" AS vaa01,
+                   \"VAA03\" AS vaa03,
+                   \"VAA05\" AS name,
+                   \"ABW01\" AS sex,
+                   to_char(\"VAA12\", 'YYYY-MM-DD') AS birth,
+                   \"VAA15\" AS id_card,
+                   COALESCE(\"VAA35\",\"VAA34\") AS mobile
+              FROM {$tbl_upper_quoted}
+             WHERE \"VAA15\" IN ($in) AND \"VAA01A\" = 0"; // 添加过滤条件
+    
+    // 第三种写法（引号+小写）的修改示例
+    $sql = "SELECT \"vaa01\" AS vaa01,
+                   \"vaa03\" AS vaa03,
+                   \"vaa05\" AS name,
+                   \"abw01\" AS sex,
+                   to_char(\"vaa12\", 'YYYY-MM-DD') AS birth,
+                   \"vaa15\" AS id_card,
+                   COALESCE(\"vaa35\",\"vaa34\") AS mobile
+              FROM {$tbl_lower_quoted}
+             WHERE \"vaa15\" IN ($in) AND \"vaa01a\" = 0"; // 添加过滤条件
     $results = array_merge($results, $safe_run($his, $sql, $params_cards));
   }
   if (count($params_phones) > 0) {

@@ -13,8 +13,9 @@ if ($vaa01 === '') {
 }
 
 try {
+  // 获取数据库连接
   $pdo = pdo_pg(HIS_DSN, HIS_USER, HIS_PASS);
-
+  
   // ===== 门诊 SQL（联查满意度：门诊满意度调查表，键=就诊id=vac1.vac01） =====
   $sql_opd = <<<'SQL'
 SELECT
@@ -150,13 +151,6 @@ ORDER BY "入院时间" DESC NULLS LAST
 LIMIT 200
 SQL;
 
-  // 调试信息对象
-  $DBG = [
-    'vaa01' => $vaa01,
-    'opd'   => ['sql'=>$sql_opd, 'params'=>[$vaa01]],
-    'ipd'   => ['sql'=>$sql_ipd, 'params'=>[$vaa01]],
-  ];
-
   // 执行函数
   $run = function($sql, $params) use ($pdo){
     $st = $pdo->prepare($sql);
@@ -166,9 +160,47 @@ SQL;
     return $rows;
   };
 
+  // 查询当前档案是否为副档案，并找出其主档案ID及所有关联档案
+  $main_vaa01 = $vaa01;
+  $schema = (defined('HIS_SCHEMA') && HIS_SCHEMA !== '') ? HIS_SCHEMA : null;
+  $tbl_lower_unquoted = $schema ? ($schema . '.vaa1') : 'vaa1';
+  
+  // 先查询传入的vaa01对应的记录信息
+  $check_sql = "SELECT vaa01, vaa01a FROM {$tbl_lower_unquoted} WHERE vaa01 = ?";
+  $st = $pdo->prepare($check_sql);
+  $st->execute([$vaa01]);
+  $record = $st->fetch(PDO::FETCH_ASSOC);
+  
+  // 如果查询到记录且vaa01a不为0，则此为副档案，需要找到其主档案
+  if ($record && !empty($record['vaa01a']) && $record['vaa01a'] != 0) {
+      $main_vaa01 = $record['vaa01a'];
+  }
+  
+  // 然后查询所有主档案和副档案的ID列表
+  $all_vaa01_sql = "SELECT vaa01 FROM {$tbl_lower_unquoted} WHERE vaa01 = ? OR vaa01a = ?";
+  $st = $pdo->prepare($all_vaa01_sql);
+  $st->execute([$main_vaa01, $main_vaa01]);
+  $all_vaa01_records = $st->fetchAll(PDO::FETCH_COLUMN);
+  
+  // 构建IN条件字符串
+  $in_conditions = implode(',', array_fill(0, count($all_vaa01_records), '?'));
+  
+  // 修改门诊SQL的WHERE条件，从单个ID匹配改为多个ID匹配
+  $opd_sql_multi = str_replace('AND vaa1.vaa01 = ?', 'AND vaa1.vaa01 IN (' . $in_conditions . ')', $sql_opd);
+  $ipd_sql_multi = str_replace('AND vae1.vaa01 = ?', 'AND vae1.vaa01 IN (' . $in_conditions . ')', $sql_ipd);
+  
   // 执行查询
-  $opd_raw = $run($sql_opd, [$vaa01]);
-  $ipd_raw = $run($sql_ipd, [$vaa01]);
+  $opd_raw = $run($opd_sql_multi, $all_vaa01_records);
+  $ipd_raw = $run($ipd_sql_multi, $all_vaa01_records);
+  
+  // 调试信息对象
+  $DBG = [
+    'original_vaa01' => $vaa01,
+    'main_vaa01' => $main_vaa01,
+    'all_vaa01' => $all_vaa01_records,
+    'opd'   => ['sql'=>$opd_sql_multi, 'params'=>$all_vaa01_records],
+    'ipd'   => ['sql'=>$ipd_sql_multi, 'params'=>$all_vaa01_records],
+  ];
 
   // 统一映射 & 强制字符串化关键 ID，便于前端安全展示
   $opd = [];
@@ -204,7 +236,7 @@ SQL;
       'survey_submit_at' => $r['满意度提交时间'] ?? null,
     ];
   }
-
+  
   $resp = ['ok'=>true, 'opd'=>$opd, 'ipd'=>$ipd];
   if ($DEBUG) {
     $resp['debug'] = array_merge($DBG, [

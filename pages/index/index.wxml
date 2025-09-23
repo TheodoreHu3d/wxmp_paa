@@ -1,3 +1,53 @@
 <!--index.wxml-->
-<navigation-bar title="满意度调查" back="{{false}}" color="black" background="#FFF"></navigation-bar>
-<web-view src="https://your-php-h5-url.com" style="width: 100%; height: calc(100vh - 44px);"></web-view>
+<navigation-bar title="AI 小助手" back="{{false}}" color="black" background="#FFF"></navigation-bar>
+<view class="container">
+  <!-- 加载状态 -->
+  <block wx:if="{{loading}}">
+    <view class="loading-content">
+      <view class="loading-spinner"></view>
+      <text class="loading-text">加载中...</text>
+    </view>
+  </block>
+  
+  <!-- 获取手机号页面 -->
+  <block wx:elif="{{!hasPhoneNumber}}">
+    <view class="phone-auth-content">
+      <view class="logo-container">
+        <!-- 修正logo图片路径 -->
+        <image class="logo" src="/assets/images/arion_logo.png" mode="aspectFit" binderror="imageError" bindload="imageLoad"></image>
+      </view>
+      
+      <view class="info-section">
+        <text class="title">AI 小助手</text>
+        <text class="description">请授权获取手机号以完成后续操作</text>
+      </view>
+      
+      <view class="button-section">
+        <!-- 只保留授权手机号按钮，简化按钮内部结构 -->
+        <button 
+          open-type="getPhoneNumber" 
+          bindgetphonenumber="getPhoneNumber"
+          class="auth-btn"
+          style="margin-top: 40rpx;"
+        >
+          <text class="iconfont icon-phone"></text>授权手机号
+        </button>
+      </view>
+    </view>
+  </block>
+
+  <!-- WebView 内容 -->
+  <block wx:else>
+    <web-view 
+      src="{{h5Url}}" 
+      style="width: 100%; height: calc(100vh - 44px);" 
+      binderror="onWebViewError" 
+      bindload="onWebViewLoad"
+    ></web-view>
+  </block>
+  
+  <!-- 仅在开发环境显示调试信息 -->
+  <view class="debug-info" wx:if="{{debugInfo}}">
+    <text selectable="true">{{debugInfo}}</text>
+  </view>
+</view>

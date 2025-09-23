@@ -4,7 +4,7 @@ require_once 'config.php';
 require_once 'db.php';
 
 // 验证API密钥（如果启用了的话）
-require_key();
+//require_key();
 
 // 获取POST请求中的code
 $code = $_POST['code'] ?? '';
